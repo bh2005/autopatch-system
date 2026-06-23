@@ -1,0 +1,10 @@
+---
+# Prüft alle Hosts auf ausstehende Updates (dry-run, kein Patching)
+# Aufruf: ansible-playbook playbooks/gather_updates.yml
+
+- name: Gather pending updates — all hosts
+  hosts: all
+  gather_facts: true
+
+  roles:
+    - gather_updates

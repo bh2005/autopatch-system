@@ -1,0 +1,20 @@
+[tool.black]
+line-length = 120
+target-version = ["py311"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+src_paths = ["backend"]
+known_first_party = [
+    "app", "audit", "auth", "broadcast", "database", "deps",
+    "inventory_export", "notifier", "patch_runner", "routers",
+    "scheduler", "schemas",
+]
+# explicitly set because the black profile definition differs between
+# isort builds (Python 3.9 compiled wheel vs 3.11 compiled wheel)
+split_on_trailing_comma = true
+force_grid_wrap = 2
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

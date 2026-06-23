@@ -1,0 +1,67 @@
+---
+# Lynis Security-Audit Playbook
+# Installiert Lynis falls nötig, führt den Audit aus und gibt den Score als
+# strukturierten LYNIS_JSON-Marker aus (wird von patch_runner.py geparst).
+#
+# Aufruf: ansible-playbook playbooks/lynis_audit.yml --limit <host_oder_gruppe>
+
+- name: Lynis Security Audit
+  hosts: all
+  gather_facts: false
+  become: true
+  serial: 3
+
+  tasks:
+    - name: Lynis installieren / aktualisieren
+      ansible.builtin.raw: apt-get update -qq 2>&1 | tail -1 && apt-get install -y --only-upgrade lynis 2>&1 | tail -3 || apt-get install -y lynis 2>&1 | tail -3
+      changed_when: false
+      failed_when: false
+
+    - name: Lynis Audit ausführen (1–3 Min)
+      ansible.builtin.raw: >-
+        lynis audit system --no-colors --quiet
+        --logfile /var/log/lynis.log
+        --report-file /var/log/lynis-report.dat 2>&1 | tail -5
+      changed_when: false
+      failed_when: false
+      timeout: 360
+
+    - name: Score und Statistik aus Report lesen
+      ansible.builtin.raw: |
+        DAT=/var/log/lynis-report.dat
+        SCORE=$(grep "^hardening_index=" $DAT 2>/dev/null | cut -d= -f2 | tr -d '[:space:]')
+        WARNS=$(grep -c "^warning\[\]=" $DAT 2>/dev/null || echo 0)
+        SUGGS=$(grep -c "^suggestion\[\]=" $DAT 2>/dev/null || echo 0)
+        VER=$(grep "^lynis_version=" $DAT 2>/dev/null | cut -d= -f2 | tr -d '[:space:]')
+        echo "${SCORE:-0}|${WARNS:-0}|${SUGGS:-0}|${VER:-unknown}"
+      register: _lynis_stats
+      changed_when: false
+      failed_when: false
+
+    - name: Warnungs-Details aus Report lesen
+      ansible.builtin.raw: |
+        grep "^warning\[\]=" /var/log/lynis-report.dat 2>/dev/null | sed 's/^warning\[\]=//' | cut -d'|' -f1,2
+      register: _lynis_warn_detail
+      changed_when: false
+      failed_when: false
+
+    - name: Vorschlags-Details aus Report lesen
+      ansible.builtin.raw: |
+        grep "^suggestion\[\]=" /var/log/lynis-report.dat 2>/dev/null | sed 's/^suggestion\[\]=//' | cut -d'|' -f1,2
+      register: _lynis_sugg_detail
+      changed_when: false
+      failed_when: false
+
+    - name: LYNIS_JSON ausgeben
+      ansible.builtin.debug:
+        msg: >-
+          LYNIS_JSON {{ {
+            'host':        inventory_hostname,
+            'score':       (_lynis_stats.stdout_lines[0].split('|')[0] | default('0') | int),
+            'warnings':    (_lynis_stats.stdout_lines[0].split('|')[1] | default('0') | int),
+            'suggestions': (_lynis_stats.stdout_lines[0].split('|')[2] | default('0') | int),
+            'version':     (_lynis_stats.stdout_lines[0].split('|')[3] | default('unknown')),
+            'warnings_detail':    _lynis_warn_detail.stdout_lines  | default([]),
+            'suggestions_detail': _lynis_sugg_detail.stdout_lines  | default([])
+          } | to_json }}
+      when: _lynis_stats.stdout_lines | default([]) | length > 0

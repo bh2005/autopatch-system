@@ -1,0 +1,5 @@
+---
+# Defaults for apt patching — override via group_vars or extra-vars
+apt_upgrade_type: dist            # dist | full | safe | yes
+apt_autoremove: true
+apt_autoclean: true

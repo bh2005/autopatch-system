@@ -1,0 +1,18 @@
+---
+# Gemeinsame Variablen für alle Hosts
+
+# Neustart nach Patching erlauben?
+patch_reboot_enabled: false
+patch_reboot_timeout: 600
+
+# apt-Optionen
+apt_upgrade_type: dist            # dist | full | safe | yes
+apt_autoremove: true
+apt_autoclean: true
+
+# zypper-Optionen
+zypper_update_type: patch         # update | patch | dup
+zypper_auto_agree_licenses: true
+
+# Logging
+patch_log_dir: /var/log/autopatch

@@ -1,0 +1,51 @@
+---
+# Bootstrap-Playbook für neue Hosts
+# Stellt sicher dass Python3 und grundlegende Ansible-Voraussetzungen vorhanden sind.
+# Nutzt ausschließlich raw-Modul – funktioniert ohne Python auf dem Zielhost.
+#
+# Aufruf: ansible-playbook playbooks/bootstrap.yml --limit <host_oder_gruppe>
+
+- name: Bootstrap hosts (Python3 + SSH-Key)
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Python3 verfügbar?
+      ansible.builtin.raw: command -v python3 && python3 --version || echo "__NOPYTHON__"
+      register: _py_check
+      changed_when: false
+      failed_when: false
+
+    - name: Python3-minimal installieren (Debian/Ubuntu)
+      ansible.builtin.raw: >-
+        DEBIAN_FRONTEND=noninteractive apt-get install -y python3-minimal 2>&1
+      when:
+        - "'__NOPYTHON__' in _py_check.stdout"
+        - ansible_connection != 'local'
+      register: _py_install
+      changed_when: "'newly installed' in (_py_install.stdout | default(''))"
+      failed_when: _py_install.rc | default(0) != 0
+
+    - name: Python3-minimal installieren (SUSE/openSUSE)
+      ansible.builtin.raw: zypper install -y python3 2>&1
+      when:
+        - "'__NOPYTHON__' in _py_check.stdout"
+        - ansible_connection != 'local'
+      register: _py_zypper
+      changed_when: "'Installing' in (_py_zypper.stdout | default(''))"
+      failed_when: false
+
+    - name: Python3-Version bestätigen
+      ansible.builtin.raw: python3 --version || python3.13 --version || python3.12 --version
+      register: _py_ver
+      changed_when: false
+      failed_when: false
+
+    - name: Ergebnis ausgeben
+      ansible.builtin.raw: >-
+        echo 'AUTOPATCH_JSON {"host": "{{ inventory_hostname }}",
+        "packages_updated": 0, "reboot_required": false,
+        "bootstrap_result": "{{ _py_ver.stdout | default("python3 nicht gefunden") | trim }}"}'
+      changed_when: false
+      failed_when: false

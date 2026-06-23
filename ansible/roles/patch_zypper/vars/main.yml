@@ -1,0 +1,4 @@
+---
+# Defaults for zypper patching — override via group_vars or extra-vars
+zypper_update_type: patch          # update | patch | dup
+zypper_auto_agree_licenses: true

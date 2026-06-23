@@ -1,0 +1,10 @@
+---
+- name: Reboot host
+  ansible.builtin.reboot:
+    reboot_timeout: "{{ patch_reboot_timeout | default(600) }}"
+    msg: "Reboot triggered by AutoPatch Manager"
+
+- name: Wait for host to come back
+  ansible.builtin.wait_for_connection:
+    delay: 10
+    timeout: 300

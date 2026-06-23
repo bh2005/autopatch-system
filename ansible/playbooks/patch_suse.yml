@@ -1,0 +1,23 @@
+---
+# Patch-Playbook für SUSE Linux Enterprise / openSUSE Leap
+# Aufruf: ansible-playbook playbooks/patch_suse.yml --limit <host_oder_gruppe>
+
+- name: Patch SUSE/SLES hosts
+  hosts: all
+  gather_facts: true
+  serial: "{{ patch_serial | default(5) }}"
+
+  pre_tasks:
+    - name: Ensure log directory exists
+      ansible.builtin.file:
+        path: "{{ patch_log_dir }}"
+        state: directory
+        mode: '0755'
+
+  roles:
+    - patch_zypper
+
+  post_tasks:
+    - name: Report host status
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} patched successfully"

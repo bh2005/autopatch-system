@@ -1,0 +1,40 @@
+---
+# Dry-run: zeigt ausstehende Updates ohne etwas zu installieren
+
+- name: Gather available apt updates (Debian/Ubuntu)
+  ansible.builtin.command: apt-get -s dist-upgrade
+  register: apt_dry
+  changed_when: false
+  when: ansible_os_family == 'Debian'
+
+- name: Gather available zypper patches (SUSE)
+  ansible.builtin.command: zypper list-patches --all
+  register: zypper_dry
+  changed_when: false
+  when: ansible_os_family == 'Suse'
+
+- name: Set pending update count (Debian/Ubuntu)
+  ansible.builtin.set_fact:
+    pending_updates: "{{ apt_dry.stdout | regex_findall('Inst ') | length }}"
+  when: ansible_os_family == 'Debian'
+
+- name: Set pending update count (SUSE)
+  ansible.builtin.set_fact:
+    pending_updates: >-
+      {{ zypper_dry.stdout_lines
+         | select('match', '.*\\|.*needed.*')
+         | list | length }}
+  when: ansible_os_family == 'Suse'
+
+- name: Output structured dry-run result
+  ansible.builtin.debug:
+    msg: >-
+      AUTOPATCH_JSON {{ {
+        'host':            inventory_hostname,
+        'pending_updates': pending_updates | int,
+        'os_family':       ansible_os_family
+      } | to_json }}
+
+- name: Human-readable summary
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }}: {{ pending_updates }} update(s) pending"

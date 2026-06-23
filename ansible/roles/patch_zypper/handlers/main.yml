@@ -1,0 +1,5 @@
+---
+- name: reboot after patch
+  ansible.builtin.reboot:
+    reboot_timeout: "{{ patch_reboot_timeout | default(600) }}"
+  when: patch_reboot_enabled | default(false)

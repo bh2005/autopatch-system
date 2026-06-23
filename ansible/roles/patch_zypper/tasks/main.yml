@@ -1,0 +1,44 @@
+---
+- name: Refresh zypper repositories
+  community.general.zypper_repository:
+    repo: '*'
+    runrefresh: true
+
+- name: Run zypper {{ zypper_update_type }}
+  community.general.zypper:
+    name: '*'
+    state: latest
+    type:  "{{ 'patch' if zypper_update_type == 'patch' else 'package' }}"
+    extra_args: "{{ '--auto-agree-with-licenses' if zypper_auto_agree_licenses else '' }}"
+  register: zypper_result
+  notify: reboot after patch
+
+- name: Check if reboot is required (SUSE)
+  ansible.builtin.command: zypper needs-rebooting
+  register: reboot_check
+  changed_when: false
+  failed_when: false
+
+- name: Extract number of upgraded packages
+  ansible.builtin.set_fact:
+    _packages_upgraded: >-
+      {{ (zypper_result.stdout | default('') | regex_search('(\d+) package', '\1') or ['0'])[0] | int }}
+
+- name: Log patch result to file
+  ansible.builtin.lineinfile:
+    path: "{{ patch_log_dir }}/patch.log"
+    line: >-
+      {{ ansible_date_time.iso8601 }} {{ inventory_hostname }}
+      zypper={{ zypper_update_type }} upgraded={{ _packages_upgraded }}
+      reboot={{ reboot_check.rc == 102 }}
+    create: true
+    mode: '0644'
+
+- name: Output structured patch result
+  ansible.builtin.debug:
+    msg: >-
+      AUTOPATCH_JSON {{ {
+        'host':             inventory_hostname,
+        'packages_updated': _packages_upgraded | int,
+        'reboot_required':  reboot_check.rc == 102
+      } | to_json }}

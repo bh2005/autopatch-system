@@ -1,0 +1,10 @@
+---
+# Manuelles Reboot-Playbook
+# Aufruf: ansible-playbook playbooks/reboot.yml --limit <host_oder_gruppe>
+
+- name: Reboot hosts
+  hosts: "{{ target | default('all') }}"
+  gather_facts: false
+
+  roles:
+    - reboot

@@ -1,0 +1,24 @@
+services:
+  autopatch:
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - ./data:/app/data              # SQLite DB + SSH Key (persistent)
+      - ./backend:/app/backend        # Backend-Code live editierbar ohne Rebuild
+      - ./ansible:/app/ansible        # Ansible live editierbar ohne Rebuild
+      - ./docs:/app/docs              # Handbücher live editierbar ohne Rebuild
+    environment:
+      - DATA_DIR=/app/data
+      - ANSIBLE_DIR=/app/ansible
+      - ANSIBLE_CFG=/app/ansible/ansible.cfg
+      - ANSIBLE_INVENTORY=/app/ansible/inventory/hosts.yml
+      - TZ=Europe/Berlin
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

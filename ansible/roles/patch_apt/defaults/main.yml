@@ -1,0 +1,8 @@
+---
+apt_upgrade_type: dist
+apt_autoremove: true
+apt_autoclean: true
+patch_log_dir: /var/log/autopatch
+patch_reboot_enabled: false
+patch_reboot_timeout: 600
+patch_serial: 5
