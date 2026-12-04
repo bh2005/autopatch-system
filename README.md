@@ -103,6 +103,10 @@ cp .env.example .env
 | `DATA_DIR` | Path to SQLite DB and SSH key (default: `/app/data`) |
 | `LOG_LEVEL` | `DEBUG` / `INFO` / `WARNING` (default: `INFO`) |
 | `LDAP_BIND_PASSWORD` | LDAP bind password — only if LDAP is enabled |
+| `CHECKMK_TOKEN` | Read token for the [Checkmk integration](docs/CHECKMK.md) — optional |
+| `KEV_CA_FILE` | CA bundle for the CISA KEV download behind a TLS-intercepting proxy — optional |
+
+> **Upgrading:** earlier versions of `docker-compose.yml` did not pass `SECRET_KEY` into the container, so tokens were signed with the built-in development default. Update the compose file and recreate the container; all users have to log in again.
 
 Generate a secret key:
 ```bash

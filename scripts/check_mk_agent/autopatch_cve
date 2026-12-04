@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Checkmk-Agent-Plugin: holt die CVE-Ergebnisse aus dem AutoPatch Manager.
+
+Ablage:   /usr/lib/check_mk_agent/plugins/3600/autopatch_cve   (stündlich genügt)
+Konfig:   /etc/check_mk/autopatch_cve.cfg   (chmod 600, enthält das Token)
+
+    URL=http://127.0.0.1:8080
+    TOKEN=...
+    # CA_FILE=/etc/ssl/certs/ca-certificates.crt
+"""
+
+import json
+import os
+import ssl
+import sys
+import urllib.request
+
+
+def read_config() -> dict:
+    path = os.path.join(os.environ.get("MK_CONFDIR", "/etc/check_mk"), "autopatch_cve.cfg")
+    config = {}
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                config[key.strip()] = value.strip().strip("\"'")
+    return config
+
+
+def fetch(config: dict) -> str:
+    request = urllib.request.Request(
+        config["URL"].rstrip("/") + "/api/cve/checkmk",
+        headers={"Authorization": "Bearer " + config["TOKEN"]},
+    )
+    # ohne Proxy: der AutoPatch Manager ist intern
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=config.get("CA_FILE") or None)),
+    )
+    with opener.open(request, timeout=60) as response:
+        return response.read().decode("utf-8")
+
+
+def main() -> int:
+    try:
+        sys.stdout.write(fetch(read_config()))
+    except Exception as exc:  # als Fehler melden, nicht stillschweigend verschwinden
+        sys.stderr.write(f"autopatch_cve: {exc}\n")
+        print("<<<cve_scanner_run:sep(0)>>>")
+        print(json.dumps({"scan_ts": 0, "hosts": 0, "sources": [], "errors": {"AutoPatch-API": 1}}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

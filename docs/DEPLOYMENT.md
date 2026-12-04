@@ -202,6 +202,10 @@ Alle Variablen in `.env` (wird nicht commitet, siehe `.gitignore`).
 | `RSYSLOG_PORT` | Nein | `514` | RSyslog-Port |
 | `RSYSLOG_PROTOCOL` | Nein | `udp` | `udp` oder `tcp` |
 | `RATELIMIT_ENABLED` | Nein | `true` | Rate-Limiting deaktivieren (nur Tests) |
+| `CHECKMK_TOKEN` | Nein | — | Lese-Token für die [Checkmk-Anbindung](CHECKMK.md) |
+| `KEV_CA_FILE` | Nein | — | CA-Bündel für den Abruf der CISA-KEV-Liste (TLS-aufbrechender Proxy) |
+
+> **Update:** Ältere `docker-compose.yml` reichen `SECRET_KEY` nicht in den Container durch — Tokens wurden dann mit dem Entwickler-Standard signiert. Compose-Datei aktualisieren und Container neu erstellen; alle müssen sich neu anmelden.
 
 **SECRET_KEY generieren:**
 

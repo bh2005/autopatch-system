@@ -1,6 +1,7 @@
 """CVE-Feed — prüft installierte Pakete gegen OSV-Advisories (Debian, Ubuntu, SUSE)."""
 
 import asyncio
+import hmac
 import json
 import math
 import pathlib
@@ -15,9 +16,19 @@ import httpx
 from fastapi import (
     APIRouter,
     Depends,
+    Header,
     HTTPException,
 )
+from fastapi.responses import PlainTextResponse
 
+import checkmk_export
+from app.config import config
+from cve_osv import (
+    finding,
+    package_query_cmd,
+    parse_packages,
+    query_vuln_ids,
+)
 from database import DB_PATH
 from deps import (
     get_current_user,
@@ -229,16 +240,7 @@ async def check_host(host_id: int, _=Depends(require_admin)):
             os_type = row["os_type"]
             eco = _ecosystem(os_type, version_id)
 
-            if os_type in ("debian", "ubuntu"):
-                pkg_raw = await _run(
-                    ssh,
-                    "dpkg-query -W -f='${Package} ${Version}\\n' 2>/dev/null",
-                )
-            else:
-                pkg_raw = await _run(
-                    ssh,
-                    r"rpm -qa --queryformat '%{NAME} %{VERSION}-%{RELEASE}\n' 2>/dev/null",
-                )
+            pkg_raw = await _run(ssh, package_query_cmd(os_type))
 
     except asyncssh.PermissionDenied:
         raise HTTPException(403, "SSH: Zugriff verweigert — Key prüfen")
@@ -247,33 +249,20 @@ async def check_host(host_id: int, _=Depends(require_admin)):
     except Exception as exc:
         raise HTTPException(502, f"Verbindungsfehler: {exc}")
 
-    packages: dict[str, str] = {}
-    for line in pkg_raw.splitlines():
-        parts = line.split(" ", 1)
-        if len(parts) == 2:
-            name = parts[0].strip().split(":")[0]  # strip :amd64 suffix
-            packages[name] = parts[1].strip()
+    packages, binary_count = parse_packages(os_type, pkg_raw)
 
     if not packages:
         raise HTTPException(422, "Keine Pakete gefunden — SSH-Verbindung oder OS-Typ prüfen")
 
     if not eco:
-        return _store(host_id, "unsupported", len(packages), [])
+        return _store(host_id, "unsupported", binary_count, [])
 
-    pkg_list = list(packages.items())
-    chunks = [pkg_list[i : i + OSV_CHUNK_SIZE] for i in range(0, len(pkg_list), OSV_CHUNK_SIZE)]
+    pkg_list = list(packages)
 
     # Phase 1: querybatch WITH version → get per-package vuln IDs (version-filtered)
-    pkg_vuln_ids: list[list[str]] = [[] for _ in pkg_list]
     try:
         async with httpx.AsyncClient(timeout=60) as client:
-            for c_start, chunk in enumerate(chunks):
-                queries = [{"version": ver, "package": {"name": name, "ecosystem": eco}} for name, ver in chunk]
-                resp = await client.post(OSV_BATCH_URL, json={"queries": queries})
-                resp.raise_for_status()
-                for i, result in enumerate(resp.json().get("results", [])):
-                    abs_i = c_start * OSV_CHUNK_SIZE + i
-                    pkg_vuln_ids[abs_i] = [v["id"] for v in result.get("vulns", []) if "id" in v]
+            pkg_vuln_ids = await query_vuln_ids(client, OSV_BATCH_URL, pkg_list, eco, OSV_CHUNK_SIZE)
     except httpx.TimeoutException:
         raise HTTPException(504, "OSV API Timeout (Phase 1) — bitte später erneut versuchen")
     except Exception as exc:
@@ -307,27 +296,13 @@ async def check_host(host_id: int, _=Depends(require_admin)):
         pkg_name, pkg_ver = pkg_list[pkg_idx]
         for vid in vuln_ids:
             vuln = vuln_cache.get(vid, {"id": vid})
-            aliases = [a for a in vuln.get("aliases", []) if a.startswith("CVE-")]
-            cve_id = aliases[0] if aliases else vid
-            summary = vuln.get("summary") or vuln.get("details", "")
-            if len(summary) > 160:
-                summary = summary[:157] + "…"
-            findings.append(
-                {
-                    "cve_id": cve_id,
-                    "osv_id": vid,
-                    "package": pkg_name,
-                    "version": pkg_ver,
-                    "severity": _severity(vuln),
-                    "summary": summary,
-                }
-            )
+            findings.append(finding(vid, vuln, pkg_name, pkg_ver, packages[pkg_list[pkg_idx]], _severity(vuln)))
 
     # Sort: CRITICAL → HIGH → MEDIUM → LOW → rest
     _order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     findings.sort(key=lambda f: _order.get(f["severity"], 9))
 
-    return _store(host_id, eco, len(packages), findings)
+    return _store(host_id, eco, binary_count, findings)
 
 
 @router.post("/trivy/{host_id}")
@@ -470,3 +445,21 @@ async def summary(_=Depends(get_current_user)):
     ).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+@router.get("/checkmk", response_class=PlainTextResponse)
+async def checkmk(authorization: str = Header(default="")):
+    """Letzte CVE-Ergebnisse aller Hosts als Checkmk-Agent-Ausgabe (Piggyback).
+
+    Eigenes Lese-Token (Umgebungsvariable CHECKMK_TOKEN), kein Benutzerkonto nötig.
+    """
+    if not config.checkmk_token:
+        raise HTTPException(503, "CHECKMK_TOKEN ist nicht gesetzt")
+    if not hmac.compare_digest(authorization.encode(), f"Bearer {config.checkmk_token}".encode()):
+        raise HTTPException(401, "Ungültiges Token")
+    kev, kev_error = await checkmk_export.load_kev(pathlib.Path(DB_PATH).parent / "kev_cache.json")
+    conn = _db()
+    try:
+        return checkmk_export.build_output(conn, kev, kev_error)
+    finally:
+        conn.close()

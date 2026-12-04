@@ -14,6 +14,11 @@ services:
       - ANSIBLE_CFG=/app/ansible/ansible.cfg
       - ANSIBLE_INVENTORY=/app/ansible/inventory/hosts.yml
       - TZ=Europe/Berlin
+      # Aus .env durchreichen. Ohne SECRET_KEY startet Compose nicht (sonst gälte der Entwickler-Standard)
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY in .env setzen}
+      # Optional: Checkmk-Export; KEV_CA_FILE nur bei TLS-aufbrechendem Proxy (Datei als Volume einbinden)
+      - CHECKMK_TOKEN=${CHECKMK_TOKEN:-}
+      - KEV_CA_FILE=${KEV_CA_FILE:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python3", "-c",

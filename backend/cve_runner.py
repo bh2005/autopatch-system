@@ -17,6 +17,12 @@ import httpx
 
 from app.logger import get_logger
 from broadcast import manager
+from cve_osv import (
+    finding,
+    package_query_cmd,
+    parse_packages,
+    query_vuln_ids,
+)
 from database import DB_PATH
 
 log = get_logger(__name__)
@@ -179,37 +185,25 @@ async def _check_one_host(host: dict, ssh_key: str, conn: sqlite3.Connection) ->
             version_id = await _ssh_run(ssh, "grep '^VERSION_ID' /etc/os-release | cut -d= -f2 | tr -d '\"'")
             os_type = host["os_type"]
             eco = _ecosystem(os_type, version_id)
-            if os_type in ("debian", "ubuntu"):
-                pkg_raw = await _ssh_run(ssh, "dpkg-query -W -f='${Package} ${Version}\\n' 2>/dev/null")
-            else:
-                pkg_raw = await _ssh_run(ssh, r"rpm -qa --queryformat '%{NAME} %{VERSION}-%{RELEASE}\n' 2>/dev/null")
+            pkg_raw = await _ssh_run(ssh, package_query_cmd(os_type))
     except Exception as exc:
         log.warning("cve_job ssh failed", host=host["hostname"], error=str(exc))
         return "failed"
 
-    packages: dict[str, str] = {}
-    for line in pkg_raw.splitlines():
-        parts = line.split(" ", 1)
-        if len(parts) == 2:
-            name = parts[0].strip().split(":")[0]
-            packages[name] = parts[1].strip()
+    packages, binary_count = parse_packages(os_type, pkg_raw)
 
-    if not packages or not eco:
-        _store_result(host["id"], eco or "unsupported", len(packages), [], conn)
+    if not packages:
+        log.warning("cve_job no packages", host=host["hostname"])
+        return "failed"
+    if not eco:
+        _store_result(host["id"], "unsupported", binary_count, [], conn)
         return "success"
 
-    pkg_list = list(packages.items())
-    chunks = [pkg_list[i : i + OSV_CHUNK_SIZE] for i in range(0, len(pkg_list), OSV_CHUNK_SIZE)]
-    pkg_vuln_ids: list[list[str]] = [[] for _ in pkg_list]
+    pkg_list = list(packages)
 
     try:
         async with httpx.AsyncClient(timeout=60) as client:
-            for c_start, chunk in enumerate(chunks):
-                queries = [{"version": ver, "package": {"name": name, "ecosystem": eco}} for name, ver in chunk]
-                resp = await client.post(OSV_BATCH_URL, json={"queries": queries})
-                resp.raise_for_status()
-                for i, result in enumerate(resp.json().get("results", [])):
-                    pkg_vuln_ids[c_start * OSV_CHUNK_SIZE + i] = [v["id"] for v in result.get("vulns", []) if "id" in v]
+            pkg_vuln_ids = await query_vuln_ids(client, OSV_BATCH_URL, pkg_list, eco, OSV_CHUNK_SIZE)
     except Exception as exc:
         log.warning("cve_job osv_phase1 failed", host=host["hostname"], error=str(exc))
         return "failed"
@@ -240,25 +234,11 @@ async def _check_one_host(host: dict, ssh_key: str, conn: sqlite3.Connection) ->
         pkg_name, pkg_ver = pkg_list[pkg_idx]
         for vid in vuln_ids:
             vuln = vuln_cache.get(vid, {"id": vid})
-            aliases = [a for a in vuln.get("aliases", []) if a.startswith("CVE-")]
-            cve_id = aliases[0] if aliases else vid
-            summary = vuln.get("summary") or vuln.get("details", "")
-            if len(summary) > 160:
-                summary = summary[:157] + "…"
-            findings.append(
-                {
-                    "cve_id": cve_id,
-                    "osv_id": vid,
-                    "package": pkg_name,
-                    "version": pkg_ver,
-                    "severity": _severity(vuln),
-                    "summary": summary,
-                }
-            )
+            findings.append(finding(vid, vuln, pkg_name, pkg_ver, packages[pkg_list[pkg_idx]], _severity(vuln)))
 
     _order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     findings.sort(key=lambda f: _order.get(f["severity"], 9))
-    _store_result(host["id"], eco, len(packages), findings, conn)
+    _store_result(host["id"], eco, binary_count, findings, conn)
     await _maybe_alert(host["hostname"], findings, conn)
     return "success"
 

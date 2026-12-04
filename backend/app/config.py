@@ -34,6 +34,11 @@ class AppConfig(BaseSettings):
     # ── LDAP bind password (sensitive — env/.env only, not stored in DB) ──
     ldap_bind_password: str = ""
 
+    # ── Checkmk: Lese-Token für GET /api/cve/checkmk (sensitiv — env/.env only) ──
+    checkmk_token: str = ""
+    # CA-Bündel für den Abruf der CISA-KEV-Liste, falls ein Proxy TLS aufbricht (leer = Standard)
+    kev_ca_file: str = ""
+
     # ── RSyslog ────────────────────────────────────────────────────────────
     rsyslog_host: str = ""
     rsyslog_port: int = 514
