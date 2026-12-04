@@ -51,6 +51,28 @@ def test_only_running_kernel_counts():
     assert len([k for k in packages if k[0] == "linux"]) == 2
 
 
+def test_debian_unimportant():
+    def entry(package, urgency):
+        return {"package": {"name": package, "ecosystem": "Debian:13"}, "ecosystem_specific": {"urgency": urgency}}
+
+    vuln = {"id": "X", "affected": [entry("nodejs", "unimportant"), entry("brotli", "not yet assigned")]}
+    item = cve_osv.finding("X", vuln, "nodejs", "1", ["nodejs"], "CRITICAL", "Debian:13")
+    assert (item["severity"], item["cvss_severity"]) == ("UNIMPORTANT", "CRITICAL")
+    assert cve_osv.finding("X", vuln, "brotli", "1", ["b"], "CRITICAL", "Debian:13")["severity"] == "CRITICAL"
+    assert cve_osv.finding("X", vuln, "nodejs", "1", ["n"], "CRITICAL", "Debian:12")["severity"] == "CRITICAL"
+
+
+def test_unimportant_does_not_alarm():
+    rows = [
+        {"cve_id": "CVE-A", "package": "openssh", "severity": "UNIMPORTANT"},
+        {"cve_id": "CVE-B", "package": "nodejs", "severity": "UNIMPORTANT"},
+        {"cve_id": "CVE-B", "package": "brotli", "severity": "CRITICAL"},
+    ]
+    row = {"results_json": json.dumps(rows), "checked_at": "2026-12-04T02:00:00Z", "total_packages": 3}
+    data = checkmk_export._host_data(row, {"CVE-A", "CVE-B"})
+    assert (data["kev"], data["kev_unimportant"], data["unimportant"], data["critical"]) == (1, 1, 1, 1)
+
+
 def test_query_follows_pages():
     calls = []
 

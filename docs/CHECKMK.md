@@ -36,4 +36,6 @@ Der AutoPatch Manager liefert den letzten CVE-Check jedes aktiven Hosts an Check
 - Die Hostnamen im AutoPatch Manager und in Checkmk müssen übereinstimmen.
 - Für die Alters-Überwachung (Standard 36/54 Stunden) braucht jeder Host einen täglichen CVE-Check.
 - Debian und Ubuntu werden über den Quellpaket-Namen geprüft; beim Kernel zählt nur die laufende Version.
+- CVEs, die Debian für das Paket als *unimportant* führt, zählen nicht als Critical, High oder KEV.
+  Sie werden als eigene Zahl angezeigt.
 - Schwellen lassen sich über die Regel „CVE scan results“ anpassen.

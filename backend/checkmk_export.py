@@ -26,7 +26,7 @@ log = get_logger(__name__)
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 KEV_TTL = 24 * 3600
-_SEVERITY_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1, "unrated": 0}
+_SEVERITY_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1, "unrated": 0, "unimportant": -1}
 
 
 async def _download_kev() -> dict:
@@ -92,8 +92,12 @@ def _host_data(row: sqlite3.Row, kev: set | None) -> dict:
     for item in cves.values():
         counts[item["severity"]] += 1
 
-    def exploited(number: str) -> bool:
+    def listed(number: str) -> bool:
         return bool(kev) and number in kev
+
+    def exploited(number: str) -> bool:
+        # "unimportant" nur, wenn kein anderes Paket dieselbe CVE höher einstuft
+        return listed(number) and cves[number]["severity"] != "unimportant"
 
     ranked = sorted(cves, key=lambda n: (exploited(n), _SEVERITY_ORDER[cves[n]["severity"]]), reverse=True)
     return {
@@ -104,6 +108,7 @@ def _host_data(row: sqlite3.Row, kev: set | None) -> dict:
         "failed": len(incomplete),
         **counts,
         "kev": None if kev is None else sum(1 for n in cves if exploited(n)),
+        "kev_unimportant": sum(1 for n in cves if listed(n) and not exploited(n)),
         "top": [
             f"{n} {cves[n].get('package', '')} {cves[n].get('version', '')}"
             f" ({cves[n]['severity']}{', KEV' if exploited(n) else ''})"

@@ -234,7 +234,7 @@ async def _check_one_host(host: dict, ssh_key: str, conn: sqlite3.Connection) ->
         pkg_name, pkg_ver = pkg_list[pkg_idx]
         for vid in vuln_ids:
             vuln = vuln_cache.get(vid, {"id": vid})
-            findings.append(finding(vid, vuln, pkg_name, pkg_ver, packages[pkg_list[pkg_idx]], _severity(vuln)))
+            findings.append(finding(vid, vuln, pkg_name, pkg_ver, packages[pkg_list[pkg_idx]], _severity(vuln), eco))
 
     _order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     findings.sort(key=lambda f: _order.get(f["severity"], 9))

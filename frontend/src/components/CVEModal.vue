@@ -228,6 +228,7 @@ const severityFilters = [
   { value: 'HIGH',     label: 'High',     activeClass: 'bg-orange-100 text-orange-700 border-orange-300' },
   { value: 'MEDIUM',   label: 'Medium',   activeClass: 'bg-yellow-100 text-yellow-700 border-yellow-300' },
   { value: 'LOW',      label: 'Low',      activeClass: 'bg-gray-200 text-gray-600 border-gray-300' },
+  { value: 'UNIMPORTANT', label: 'Unimportant (Debian)', activeClass: 'bg-gray-200 text-gray-500 border-gray-300' },
 ]
 
 const filteredFindings = computed(() => {

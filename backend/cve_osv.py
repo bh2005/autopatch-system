@@ -112,7 +112,22 @@ def cve_id(vuln: dict, osv_id: str) -> str:
     return next((c for c in candidates if c.startswith("CVE-")), osv_id)
 
 
-def finding(osv_id: str, vuln: dict, name: str, version: str, binaries: list, severity: str) -> dict:
+def is_unimportant(vuln: dict, name: str, ecosystem: str) -> bool:
+    """Führt das Debian-Sicherheitsteam den Eintrag für dieses Quellpaket und Release als
+    ``unimportant`` (z. B. betroffener Code wird im Debian-Paket nicht verwendet)?"""
+    if not ecosystem.startswith("Debian"):
+        return False
+    return any(
+        affected.get("package", {}).get("name") == name
+        and affected.get("package", {}).get("ecosystem") == ecosystem
+        and str((affected.get("ecosystem_specific") or {}).get("urgency", "")).lower() == "unimportant"
+        for affected in vuln.get("affected", [])
+    )
+
+
+def finding(
+    osv_id: str, vuln: dict, name: str, version: str, binaries: list, severity: str, ecosystem: str = ""
+) -> dict:
     summary = vuln.get("summary") or vuln.get("details", "")
     if len(summary) > 160:
         summary = summary[:157] + "…"
@@ -125,6 +140,9 @@ def finding(osv_id: str, vuln: dict, name: str, version: str, binaries: list, se
         "severity": severity,
         "summary": summary,
     }
+    if is_unimportant(vuln, name, ecosystem):  # eigene Kategorie, zählt nicht als Critical/High
+        item["cvss_severity"] = severity
+        item["severity"] = "UNIMPORTANT"
     if set(vuln) <= {"id"}:  # Details konnten nicht geladen werden
         item["detail_missing"] = True
     return item

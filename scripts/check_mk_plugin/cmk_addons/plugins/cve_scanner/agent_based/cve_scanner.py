@@ -95,6 +95,15 @@ def check_cve_scanner(params: Mapping[str, Any], section: Section) -> CheckResul
             notice_only=True,
         )
 
+    if section.get("unimportant"):
+        yield Metric("cve_unimportant", section["unimportant"])
+        text = f"Laut Distribution unwichtig: {section['unimportant']}"
+        if section.get("kev_unimportant"):
+            # in der KEV-Liste, aber für dieses Paket ohne Auswirkung: sichtbar, ohne Alarm
+            yield Result(state=State.OK, summary=f"{text} (davon in KEV: {section['kev_unimportant']})")
+        else:
+            yield Result(state=State.OK, notice=text)
+
     failed = section.get("failed", 0)
     if failed:
         yield Result(

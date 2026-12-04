@@ -296,7 +296,7 @@ async def check_host(host_id: int, _=Depends(require_admin)):
         pkg_name, pkg_ver = pkg_list[pkg_idx]
         for vid in vuln_ids:
             vuln = vuln_cache.get(vid, {"id": vid})
-            findings.append(finding(vid, vuln, pkg_name, pkg_ver, packages[pkg_list[pkg_idx]], _severity(vuln)))
+            findings.append(finding(vid, vuln, pkg_name, pkg_ver, packages[pkg_list[pkg_idx]], _severity(vuln), eco))
 
     # Sort: CRITICAL → HIGH → MEDIUM → LOW → rest
     _order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
