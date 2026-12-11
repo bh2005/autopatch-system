@@ -1,16 +1,14 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-ks-700 dark:bg-slate-950 px-4 transition-colors">
-    <div class="w-full max-w-sm">
-
-      <!-- Logo / Title -->
-      <div class="text-center mb-8">
-        <img src="/images/ap_logo.svg" alt="AutoPatch" class="h-14 w-auto mx-auto mb-4 rounded" />
-        <h1 class="text-2xl font-bold text-white">AutoPatch Manager</h1>
-        <p class="text-white/50 text-sm mt-1">Linux Patch Management</p>
-      </div>
+  <div class="min-h-screen flex items-center justify-center bg-[#e8edf3] dark:bg-slate-900 px-4 transition-colors">
+    <div class="w-full max-w-[360px]">
 
       <!-- Login Card -->
-      <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl dark:shadow-black/40 ring-1 ring-black/5 dark:ring-white/5 p-6">
+      <div class="bg-[#f1f5f9] dark:bg-slate-800 rounded-[10px] border border-slate-300 dark:border-slate-700 shadow-lg px-8 pt-9 pb-7">
+        <!-- Logo / Title -->
+        <img src="/images/ap_logo.svg" alt="AutoPatch" class="h-14 w-auto mb-5 rounded" />
+        <h1 class="text-xl font-bold text-ks-700 dark:text-slate-100">AutoPatch Manager</h1>
+        <p class="text-slate-500 dark:text-slate-400 text-[13px] mt-0.5 mb-7">Anmeldung erforderlich</p>
+
         <form @submit.prevent="submit" class="space-y-4">
           <div>
             <label class="label">Benutzername</label>
@@ -49,7 +47,7 @@
         </form>
       </div>
 
-      <p class="text-center text-white/30 text-xs mt-6">
+      <p class="text-center text-slate-400 dark:text-slate-500 text-xs mt-6">
         AutoPatch Manager
       </p>
     </div>

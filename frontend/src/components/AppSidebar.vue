@@ -1,100 +1,71 @@
 <template>
   <aside
-    class="flex flex-col bg-ks-700 dark:bg-slate-900 h-screen flex-shrink-0 transition-all duration-200 overflow-hidden z-40"
-    :class="sidebar.collapsed ? 'w-14' : 'w-56'"
+    class="flex flex-col bg-ks-700 h-screen flex-shrink-0 transition-all duration-200 overflow-hidden z-40"
+    :class="sidebar.collapsed ? 'w-14' : 'w-[220px]'"
   >
     <!-- Header -->
-    <div class="flex items-center gap-2 h-14 px-2 border-b border-white/10 flex-shrink-0">
-      <button
-        @click="sidebar.toggle()"
-        class="p-1.5 rounded text-white/60 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
-        :title="sidebar.collapsed ? 'Aufklappen' : 'Einklappen'"
-      >
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-        </svg>
-      </button>
-      <a v-show="!sidebar.collapsed" href="/" class="flex items-center gap-2 overflow-hidden min-w-0">
+    <div class="flex items-center gap-2.5 h-14 border-b border-white/10 flex-shrink-0"
+      :class="sidebar.collapsed ? 'justify-center px-2' : 'pl-4 pr-2'">
+      <a v-show="!sidebar.collapsed" href="/" class="flex flex-1 items-center gap-2.5 overflow-hidden min-w-0">
         <img src="/images/ap_logo.svg" alt="AutoPatch" class="h-7 w-auto rounded flex-shrink-0" />
         <div class="leading-tight min-w-0">
           <div class="text-white font-bold text-sm tracking-wide whitespace-nowrap">AutoPatch</div>
-          <div class="text-white/40 text-[9px] tracking-widest uppercase whitespace-nowrap">Manager</div>
+          <div class="text-white/40 text-[9.5px] tracking-[0.14em] uppercase whitespace-nowrap">Manager</div>
         </div>
       </a>
+      <button
+        @click="sidebar.toggle()"
+        class="p-1.5 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
+        :title="sidebar.collapsed ? 'Aufklappen' : 'Einklappen'"
+      >
+        <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
     </div>
 
     <!-- Nav -->
-    <nav class="flex-1 overflow-y-auto overflow-x-hidden py-2 space-y-0.5 px-1.5">
+    <nav class="flex-1 overflow-y-auto overflow-x-hidden p-2 space-y-px">
       <template v-for="link in mainLinks" :key="link.to">
         <NavLink :link="link" :collapsed="sidebar.collapsed" />
       </template>
 
-      <div v-if="auth.isAdmin" class="my-2 mx-1 border-t border-white/10" />
+      <template v-if="auth.isAdmin">
+        <div class="mx-2 my-1.5 border-t border-white/[.08]" />
+        <div v-if="!sidebar.collapsed" class="px-2.5 pt-1.5 pb-1 text-[9.5px] font-semibold uppercase tracking-widest text-white/30">Administration</div>
+      </template>
 
       <template v-if="auth.isAdmin" v-for="link in adminLinks" :key="link.to">
         <NavLink :link="link" :collapsed="sidebar.collapsed" />
       </template>
     </nav>
 
-    <!-- Bottom -->
-    <div class="border-t border-white/10 px-2 py-2 flex-shrink-0 space-y-1.5">
-      <!-- Icon buttons + WS dot -->
+    <!-- Bottom: Benutzer + Aktionen -->
+    <div class="border-t border-white/10 py-3 flex-shrink-0" :class="sidebar.collapsed ? 'px-2' : 'pl-3.5 pr-2'">
       <div class="flex items-center gap-0.5" :class="sidebar.collapsed ? 'flex-col' : ''">
-        <button
-          @click="$emit('openSearch')"
-          class="p-1.5 rounded text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-          title="Suche (Ctrl+K)"
-        >
+        <div v-if="!sidebar.collapsed" class="flex-1 min-w-0">
+          <div class="text-white text-[13px] font-medium truncate">{{ auth.user?.username }}</div>
+          <div class="flex items-center gap-1.5 text-white/40 text-[10px] uppercase tracking-widest">
+            <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" :class="ws.connected ? 'bg-green-400' : 'bg-red-400'"
+              :title="ws.connected ? 'WebSocket verbunden' : 'WebSocket getrennt'" />
+            <span class="truncate">{{ auth.user?.role }}</span>
+          </div>
+        </div>
+        <span v-else class="w-2 h-2 mb-1 rounded-full" :class="ws.connected ? 'bg-green-400' : 'bg-red-400'"
+          :title="ws.connected ? 'WebSocket verbunden' : 'WebSocket getrennt'" />
+        <button @click="$emit('openSearch')" class="flex items-center justify-center w-7 h-7 flex-shrink-0 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors" title="Suche (Ctrl+K)">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
           </svg>
         </button>
-        <button
-          @click="$emit('openHelp')"
-          class="p-1.5 rounded text-white/60 hover:text-white hover:bg-white/10 transition-colors text-sm font-bold w-7 h-7 flex items-center justify-center"
-          title="Hilfe (F1)"
-        >?</button>
-        <button
-          @click="theme.toggle()"
-          class="p-1.5 rounded text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-          :title="theme.isDark ? 'Light Mode' : 'Dark Mode'"
-        >
+        <button @click="theme.toggle()" class="flex items-center justify-center w-7 h-7 flex-shrink-0 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors" :title="theme.isDark ? 'Light Mode' : 'Dark Mode'">
           <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
             <path v-if="theme.isDark" fill-rule="evenodd" clip-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"/>
             <path v-else d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/>
           </svg>
         </button>
-        <span
-          class="w-2 h-2 rounded-full flex-shrink-0 transition-colors"
-          :class="[ws.connected ? 'bg-green-400' : 'bg-red-400', sidebar.collapsed ? 'mt-1' : 'ml-auto']"
-          :title="ws.connected ? 'WebSocket verbunden' : 'WebSocket getrennt'"
-        />
-      </div>
-
-      <!-- User row (expanded only) -->
-      <div v-if="!sidebar.collapsed" class="flex items-center gap-2 px-1">
-        <div class="flex-1 min-w-0">
-          <div class="text-white text-xs font-medium truncate">{{ auth.user?.username }}</div>
-          <div class="text-white/40 text-[10px] uppercase tracking-wide">{{ auth.user?.role }}</div>
-        </div>
-        <button
-          @click="logout"
-          class="p-1.5 rounded text-white/50 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
-          title="Abmelden"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-          </svg>
-        </button>
-      </div>
-      <!-- Logout icon only (collapsed) -->
-      <div v-else class="flex justify-center">
-        <button
-          @click="logout"
-          class="p-1.5 rounded text-white/50 hover:text-white hover:bg-white/10 transition-colors"
-          title="Abmelden"
-        >
+        <button @click="$emit('openHelp')" class="flex items-center justify-center w-7 h-7 flex-shrink-0 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors text-[15px] font-bold" title="Hilfe (F1)">?</button>
+        <button @click="logout" class="flex items-center justify-center w-7 h-7 flex-shrink-0 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors" title="Abmelden">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
