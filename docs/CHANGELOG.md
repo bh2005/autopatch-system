@@ -5,6 +5,38 @@ Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.0.0
 
 ---
 
+## [0.12.0] — 11.12.2026
+
+### Geändert
+- Neues Erscheinungsbild: graues helles Design, kompakte Seitenleiste, dunkles Design folgt der Systemeinstellung
+
+### Behoben
+- Fehlerhafte Zeilen in `style.css`
+
+---
+
+## [0.11.2] — 04.12.2026
+
+### Geändert
+- Von Debian als „unimportant“ geführte CVEs zählen nicht mehr als Critical/High/KEV, sondern als eigene Kategorie `UNIMPORTANT`
+
+---
+
+## [0.11.1] — 04.12.2026
+
+### Sicherheit
+- `docker-compose.yml` reicht `SECRET_KEY` in den Container durch (vorher galt der Entwickler-Standard); nach dem Update müssen sich alle neu anmelden
+
+### Neu
+- Checkmk: `GET /api/cve/checkmk` (Lese-Token `CHECKMK_TOKEN`) mit CISA-KEV-Abgleich, Agent- und Check-Plugin, siehe `docs/CHECKMK.md`
+
+### Behoben
+- CVE-Check (Debian/Ubuntu) fragt OSV mit Quellpaket-Name und -Version ab (vorher Binärpakete, Funde fehlten)
+- Beim Kernel zählt nur die laufende Version
+- OSV-Folgeseiten werden gelesen; nicht geladene Details werden markiert
+
+---
+
 ## [0.11.0] — Juni 2026
 
 ### Neu

@@ -2,7 +2,7 @@
 
 A web-based Linux patch management tool — FastAPI backend + Vue 3 frontend, deployed as a single Docker container.
 
-**Version:** 0.11.0
+**Version:** 0.12.0
 
 ---
 
